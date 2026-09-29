@@ -220,6 +220,13 @@ export default function InvestmentsPageClient() {
   ] = useState(false);
 
   const [
+    updatingInvestmentId,
+    setUpdatingInvestmentId,
+  ] = useState<string | null>(
+    null,
+  );
+
+  const [
     lastUpdated,
     setLastUpdated,
   ] =
@@ -1496,6 +1503,163 @@ export default function InvestmentsPageClient() {
     }
   }
 
+  async function handleUpdateSinglePrice(
+    investment: DatabaseInvestment,
+  ) {
+    if (
+      investment.investment_type !==
+        "Stock" &&
+      investment.investment_type !==
+        "ETF"
+    ) {
+      setErrorMessage(
+        "Live price updates are available for Stock and ETF holdings.",
+      );
+      return;
+    }
+
+    const symbol =
+      investment.ticker
+        .trim()
+        .toUpperCase();
+
+    if (!symbol) {
+      setErrorMessage(
+        "Add a ticker symbol before updating this holding.",
+      );
+      return;
+    }
+
+    if (
+      investment.shares ===
+      null
+    ) {
+      setErrorMessage(
+        "Add the number of shares before updating this holding.",
+      );
+      return;
+    }
+
+    const numberOfShares =
+      Number(
+        investment.shares,
+      );
+
+    if (
+      !Number.isFinite(
+        numberOfShares,
+      ) ||
+      numberOfShares <= 0
+    ) {
+      setErrorMessage(
+        "This holding needs a valid share count before its market price can be updated.",
+      );
+      return;
+    }
+
+    setUpdatingInvestmentId(
+      investment.id,
+    );
+
+    setErrorMessage("");
+
+    setPriceUpdateMessage(
+      "",
+    );
+
+    try {
+      const response =
+        await fetch(
+          "/api/market-prices",
+          {
+            method:
+              "POST",
+
+            headers: {
+              "Content-Type":
+                "application/json",
+            },
+
+            body:
+              JSON.stringify(
+                {
+                  symbols: [
+                    symbol,
+                  ],
+                },
+              ),
+          },
+        );
+
+      const result =
+        (await response.json()) as MarketPricesResponse;
+
+      if (!response.ok) {
+        throw new Error(
+          result.error ??
+            `Could not update ${symbol}.`,
+        );
+      }
+
+      const latestPrice =
+        result.prices?.[
+          symbol
+        ];
+
+      if (
+        latestPrice ===
+          undefined ||
+        !Number.isFinite(
+          latestPrice,
+        ) ||
+        latestPrice <= 0
+      ) {
+        throw new Error(
+          `No valid market price was returned for ${symbol}.`,
+        );
+      }
+
+      const marketUpdatedAt =
+        new Date().toISOString();
+
+      await updateInvestment(
+        investment.id,
+        {
+          current_value:
+            numberOfShares *
+            latestPrice,
+
+          market_updated_at:
+            marketUpdatedAt,
+        },
+      );
+
+      await loadInvestments();
+
+      setPriceUpdateMessage(
+        `${symbol} updated to ${formatCurrency(
+          latestPrice,
+        )} per share.`,
+      );
+    } catch (error) {
+      console.error(
+        `Failed to update ${symbol}:`,
+        error,
+      );
+
+      setErrorMessage(
+        getErrorMessage(
+          error,
+          `Could not update ${symbol}.`,
+        ),
+      );
+    } finally {
+      setUpdatingInvestmentId(
+        null,
+      );
+    }
+  }
+
   async function handleUpdateAllPrices() {
     const marketInvestments =
       databaseInvestments.filter(
@@ -1538,7 +1702,7 @@ export default function InvestmentsPageClient() {
       symbols.length > 8
     ) {
       setErrorMessage(
-        "The current free-tier setup can update up to 8 unique stock or ETF tickers at one time.",
+        "Update All can refresh up to 8 unique stock or ETF tickers at once. Use the Update button on individual holdings to refresh the rest.",
       );
 
       return;
@@ -1776,6 +1940,38 @@ export default function InvestmentsPageClient() {
     const isEditing =
       editingInvestmentId ===
       investment.id;
+
+    const canUpdateMarketPrice =
+      (investment.investment_type ===
+        "Stock" ||
+        investment.investment_type ===
+          "ETF") &&
+      investment.ticker
+        .trim()
+        .length > 0 &&
+      investment.shares !==
+        null;
+
+    const isUpdatingThisHolding =
+      updatingInvestmentId ===
+      investment.id;
+
+    const holdingMarketUpdatedAt =
+      investment.market_updated_at
+        ? new Date(
+            investment.market_updated_at,
+          )
+        : null;
+
+    const holdingMarketUpdatedLabel =
+      holdingMarketUpdatedAt &&
+      !Number.isNaN(
+        holdingMarketUpdatedAt.getTime(),
+      )
+        ? holdingMarketUpdatedAt.toLocaleString(
+            "en-US",
+          )
+        : null;
 
     return (
       <div
@@ -2018,6 +2214,28 @@ export default function InvestmentsPageClient() {
                 </div>
 
                 <div className="flex shrink-0 gap-3">
+                  {canUpdateMarketPrice && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleUpdateSinglePrice(
+                          investment,
+                        )
+                      }
+                      disabled={
+                        isSaving ||
+                        isUpdatingPrices ||
+                        updatingInvestmentId !==
+                          null
+                      }
+                      className="text-[10px] uppercase tracking-wider text-accent transition hover:text-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {isUpdatingThisHolding
+                        ? "Updating..."
+                        : "Update"}
+                    </button>
+                  )}
+
                   <button
                     type="button"
                     onClick={() =>
@@ -2053,6 +2271,13 @@ export default function InvestmentsPageClient() {
                     holding.averagePurchasePrice ??
                       0,
                   )}
+                </p>
+              )}
+
+              {holdingMarketUpdatedLabel && (
+                <p className="mt-1 text-[10px] uppercase tracking-[0.08em] text-muted">
+                  Price updated{" "}
+                  {holdingMarketUpdatedLabel}
                 </p>
               )}
 
@@ -2126,6 +2351,13 @@ export default function InvestmentsPageClient() {
                     )}
                   </p>
                 )}
+
+                {holdingMarketUpdatedLabel && (
+                  <p className="mt-1 text-[10px] uppercase tracking-[0.08em] text-muted">
+                    Price updated{" "}
+                    {holdingMarketUpdatedLabel}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -2173,6 +2405,28 @@ export default function InvestmentsPageClient() {
               </div>
 
               <div className="flex gap-3">
+                {canUpdateMarketPrice && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleUpdateSinglePrice(
+                        investment,
+                      )
+                    }
+                    disabled={
+                      isSaving ||
+                      isUpdatingPrices ||
+                      updatingInvestmentId !==
+                        null
+                    }
+                    className="text-xs uppercase tracking-wider text-accent transition hover:text-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {isUpdatingThisHolding
+                      ? "Updating..."
+                      : "Update"}
+                  </button>
+                )}
+
                 <button
                   type="button"
                   onClick={() =>
@@ -2937,10 +3191,12 @@ export default function InvestmentsPageClient() {
             </h2>
 
             <p className="mt-2 text-sm text-muted">
-              Prices stay at their
-              last saved values until
-              you manually request an
-              update.
+              Use the Update button on
+              any Stock or ETF holding
+              to refresh it individually.
+              Update All remains available
+              for portfolios with up to
+              8 unique tickers.
             </p>
 
             {lastUpdated && (
@@ -2968,6 +3224,8 @@ export default function InvestmentsPageClient() {
             }
             disabled={
               isUpdatingPrices ||
+              updatingInvestmentId !==
+                null ||
               isLoading ||
               isSaving
             }
