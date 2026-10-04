@@ -1,36 +1,133 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Ascend
 
-## Getting Started
+A full-stack personal finance dashboard for tracking accounts, transactions, investments, budgets, savings goals, and financial trends in one place.
 
-First, run the development server:
+**Live Demo:** https://ascend-six-blond.vercel.app
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## Overview
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Ascend is a personal finance application designed to bring day-to-day financial activity into a single dashboard.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+The application combines account balances, transaction tracking, investment holdings, budgeting, savings goals, net worth history, and financial analytics with a customizable interface.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+I built Ascend as a full-stack project using Next.js, TypeScript, Supabase, and Vercel.
 
-## Learn More
+## Features
 
-To learn more about Next.js, take a look at the following resources:
+### Dashboard
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- Net worth overview
+- Account summaries
+- Recent transactions
+- Financial health metrics
+- Net worth history
+- Income and spending summaries
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### Accounts
 
-## Deploy on Vercel
+- Create, edit, and delete financial accounts
+- Track balances across multiple account types
+- Separate assets and liabilities
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### Transactions
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Record income, expenses, and transfers
+- Categorize transactions
+- Track transaction history
+- Calculate cash flow
+- Prevent transfers from being counted as spending
+
+### Investments
+
+- Organize holdings by investment account
+- Track stocks, ETFs, and manually valued assets
+- Track shares and average purchase price
+- Calculate cost basis
+- Calculate gains and returns
+- Refresh individual stock and ETF market prices
+- Market price integration through Twelve Data
+
+### Budgets
+
+- Create monthly category budgets
+- Compare actual spending against budget limits
+- Track remaining budget capacity
+- Identify categories approaching or exceeding limits
+
+### Savings Goals
+
+- Create financial goals
+- Define target amounts
+- Track current savings
+- Add contributions
+- Visualize progress toward completion
+
+### Analytics
+
+- Net worth analysis
+- Income and expense analysis
+- Savings rate
+- Cash flow visualization
+- Spending by category
+- Historical net worth tracking
+
+### Authentication and Data Persistence
+
+- User authentication through Supabase
+- Protected application routes
+- User-specific financial data
+- Persistent accounts, transactions, investments, budgets, goals, and settings
+
+### Customization
+
+- Multiple visual themes
+- Persistent appearance settings
+- Responsive interface
+- Desktop and mobile layouts
+
+## Tech Stack
+
+| Layer | Technology |
+| --- | --- |
+| Framework | Next.js |
+| Frontend | React |
+| Language | TypeScript |
+| Styling | Tailwind CSS |
+| Database | Supabase / PostgreSQL |
+| Authentication | Supabase Auth |
+| Market Data | Twelve Data API |
+| Hosting | Vercel |
+| Version Control | Git / GitHub |
+
+## Security
+
+Ascend includes several safeguards for protecting user data:
+
+- Supabase Row Level Security (RLS)
+- User-specific database policies
+- Protected application routes
+- Authenticated market-price API requests
+- Server-side handling of the Twelve Data API key
+- Environment variables excluded from source control
+- Separate access rules for each user's financial records
+
+## Project Structure
+
+```text
+app/
+  Next.js pages, layouts, authentication routes, and API routes
+
+components/
+  Reusable UI and feature components
+
+context/
+  Shared application state
+
+lib/
+  Finance logic, Supabase clients, services, and utilities
+
+public/
+  Static assets and visual themes
+
+types/
+  Shared TypeScript types
