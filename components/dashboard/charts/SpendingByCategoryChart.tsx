@@ -1,7 +1,9 @@
 "use client";
 
 import {
+  useEffect,
   useMemo,
+  useState,
 } from "react";
 
 import Link from "next/link";
@@ -44,6 +46,57 @@ const chartColors = [
   "#14b8a6",
 ];
 
+const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+] as const;
+
+function getTransactionPeriod(
+  transaction: Transaction,
+) {
+  const date =
+    transaction.transactionDate;
+
+  if (!date) {
+    return null;
+  }
+
+  const [
+    yearPart,
+    monthPart,
+  ] = date.split("-");
+
+  const year =
+    Number(yearPart);
+
+  const month =
+    Number(monthPart) - 1;
+
+  if (
+    !Number.isInteger(year) ||
+    !Number.isInteger(month) ||
+    month < 0 ||
+    month > 11
+  ) {
+    return null;
+  }
+
+  return {
+    year,
+    month,
+  };
+}
+
 function normalizeCategory(
   category: string,
 ) {
@@ -55,6 +108,69 @@ function normalizeCategory(
 export default function SpendingByCategoryChart({
   transactions,
 }: SpendingByCategoryChartProps) {
+  const [
+    selectedYear,
+    setSelectedYear,
+  ] = useState(
+    String(
+      new Date().getFullYear(),
+    ),
+  );
+
+  const [
+    selectedMonth,
+    setSelectedMonth,
+  ] = useState("all");
+
+  const availableYears =
+    useMemo(() => {
+      const years =
+        new Set<number>();
+
+      for (
+        const transaction of transactions
+      ) {
+        const period =
+          getTransactionPeriod(
+            transaction,
+          );
+
+        if (period) {
+          years.add(
+            period.year,
+          );
+        }
+      }
+
+      return Array.from(
+        years,
+      )
+        .sort(
+          (a, b) => b - a,
+        )
+        .map(String);
+    }, [
+      transactions,
+      selectedYear,
+      selectedMonth,
+    ]);
+
+  useEffect(() => {
+    if (
+      availableYears.length > 0 &&
+      !availableYears.includes(
+        selectedYear,
+      )
+    ) {
+      setSelectedYear(
+        availableYears[0],
+      );
+    }
+  }, [
+    availableYears,
+    selectedYear,
+  ]);
+
   const spendingByCategory =
     useMemo(() => {
       const categoryTotals =
@@ -69,6 +185,30 @@ export default function SpendingByCategoryChart({
         if (
           transaction.transactionType !==
           "expense"
+        ) {
+          continue;
+        }
+
+        const period =
+          getTransactionPeriod(
+            transaction,
+          );
+
+        if (
+          !period ||
+          String(period.year) !==
+            selectedYear
+        ) {
+          continue;
+        }
+
+        if (
+          selectedMonth !==
+            "all" &&
+          period.month !==
+            Number(
+              selectedMonth,
+            )
         ) {
           continue;
         }
@@ -145,12 +285,117 @@ export default function SpendingByCategoryChart({
         ) * 100
       : 0;
 
+  const periodLabel =
+    selectedMonth === "all"
+      ? `All of ${selectedYear}`
+      : `${MONTHS[
+          Number(
+            selectedMonth,
+          )
+        ]} ${selectedYear}`;
+
   return (
     <ChartCard
       eyebrow="Expense Breakdown"
       title="Spending by Category"
       description="See where your recorded expense transactions are going."
     >
+      <div className="mb-6 flex flex-col gap-3 border-b border-border pb-5 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="ascend-micro-label">
+            Reporting Period
+          </p>
+
+          <p className="mt-2 text-sm text-muted">
+            {periodLabel}
+          </p>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 sm:flex">
+          <label className="min-w-0">
+            <span className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
+              Year
+            </span>
+
+            <select
+              value={
+                selectedYear
+              }
+              onChange={(
+                event,
+              ) =>
+                setSelectedYear(
+                  event.target.value,
+                )
+              }
+              className="w-full min-w-[110px] border border-border-strong bg-surface px-3 py-2 text-sm text-foreground outline-none transition focus:border-accent"
+            >
+              {availableYears.length >
+              0 ? (
+                availableYears.map(
+                  (year) => (
+                    <option
+                      key={year}
+                      value={year}
+                    >
+                      {year}
+                    </option>
+                  ),
+                )
+              ) : (
+                <option
+                  value={
+                    selectedYear
+                  }
+                >
+                  {selectedYear}
+                </option>
+              )}
+            </select>
+          </label>
+
+          <label className="min-w-0">
+            <span className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
+              Month
+            </span>
+
+            <select
+              value={
+                selectedMonth
+              }
+              onChange={(
+                event,
+              ) =>
+                setSelectedMonth(
+                  event.target.value,
+                )
+              }
+              className="w-full min-w-[150px] border border-border-strong bg-surface px-3 py-2 text-sm text-foreground outline-none transition focus:border-accent"
+            >
+              <option value="all">
+                All Months
+              </option>
+
+              {MONTHS.map(
+                (
+                  month,
+                  index,
+                ) => (
+                  <option
+                    key={month}
+                    value={String(
+                      index,
+                    )}
+                  >
+                    {month}
+                  </option>
+                ),
+              )}
+            </select>
+          </label>
+        </div>
+      </div>
+
       {spendingByCategory.length ===
       0 ? (
         <div className="flex min-h-[150px] items-center sm:min-h-[190px] lg:min-h-[220px]">
@@ -167,8 +412,8 @@ export default function SpendingByCategoryChart({
                 </p>
 
                 <p className="mt-2 max-w-sm text-sm leading-5 text-muted">
-                  Add an expense transaction to
-                  see your spending breakdown.
+                  No expense transactions were
+                  recorded for {periodLabel}.
                 </p>
 
                 <Link
@@ -189,10 +434,10 @@ export default function SpendingByCategoryChart({
           </div>
         </div>
       ) : (
-        <div className="grid min-w-0 gap-6 lg:grid-cols-[1fr_0.9fr] lg:items-center">
+        <div className="grid min-w-0 gap-8 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
           <div className="min-w-0">
             <div
-              className="relative h-[300px] w-full sm:h-[340px] lg:h-[380px]"
+              className="relative h-[360px] w-full sm:h-[430px] lg:h-[500px]"
               role="img"
               aria-label={`Spending by category chart. Total recorded expenses ${formatCurrency(
                 totalSpending,
@@ -214,8 +459,8 @@ export default function SpendingByCategoryChart({
                     nameKey="category"
                     cx="50%"
                     cy="50%"
-                    innerRadius={92}
-                    outerRadius={138}
+                    innerRadius="45%"
+                    outerRadius="72%"
                     paddingAngle={3}
                     stroke="#030706"
                     strokeWidth={2}
@@ -355,7 +600,7 @@ export default function SpendingByCategoryChart({
               </p>
 
               <p className="mt-1 text-xs uppercase tracking-[0.1em] text-muted">
-                Total recorded expenses
+                Total expenses for {periodLabel}
               </p>
             </div>
 
